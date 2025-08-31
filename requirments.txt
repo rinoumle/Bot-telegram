@@ -1,0 +1,24 @@
+# Requirements for Telegram Bot QCM Botanique
+# ============================================
+
+# Core Telegram Bot Library
+python-telegram-bot==20.7
+
+# Optional: For enhanced logging and debugging
+colorama==0.4.6
+
+# Optional: For data handling and statistics
+numpy==1.24.3
+
+# Optional: For date/time handling
+python-dateutil==2.8.2
+
+# Development dependencies (optional)
+# pytest==7.4.3
+# pytest-asyncio==0.21.1
+
+# System requirements
+# Python >= 3.8
+
+
+

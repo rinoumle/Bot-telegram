@@ -1,0 +1,516 @@
+import logging
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
+import json
+import asyncio
+
+# إعداد التسجيل
+logging.basicConfig(
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    level=logging.INFO
+)
+logger = logging.getLogger(__name__)
+
+# الأسئلة العلمية في علم النبات والأحياء
+QUESTIONS = [
+    {
+        "id": 1,
+        "question": "Un chaume est une tige :",
+        "options": [
+            "à croissance horizontale",
+            "tubérisée", 
+            "à entrenœuds creux",
+            "à entrenœuds longs",
+            "Aucune réponse n'est juste"
+        ],
+        "correct_answer": 2,
+        "points": 2
+    },
+    {
+        "id": 2,
+        "question": "Un Cladode est :",
+        "options": [
+            "Un organe de l'appareil végétatif",
+            "Un organe de l'appareil reproducteur",
+            "Une tige",
+            "Une feuille",
+            "Aucune réponse n'est juste"
+        ],
+        "correct_answer": 2,
+        "points": 2
+    },
+    {
+        "id": 3,
+        "question": "Une plante acaule est une plante :",
+        "options": [
+            "à entre-nœuds longs",
+            "à entre-nœuds très longs",
+            "à entre-nœuds très courts",
+            "à entre-nœuds absents",
+            "Aucune réponse n'est juste"
+        ],
+        "correct_answer": 2,
+        "points": 2
+    },
+    {
+        "id": 4,
+        "question": "Un capitule est :",
+        "options": [
+            "un ensemble d'épis",
+            "un axe à fleurs pédonculées",
+            "une inflorescence définie",
+            "une inflorescence indéfinie",
+            "Aucune réponse n'est juste"
+        ],
+        "correct_answer": 3,
+        "points": 2
+    },
+    {
+        "id": 5,
+        "question": "Les stolons sont des tiges :",
+        "options": [
+            "à entre-nœuds absents",
+            "à entre-nœuds longs",
+            "à croissance horizontale",
+            "à croissance verticale",
+            "Aucune réponse n'est juste"
+        ],
+        "correct_answer": 2,
+        "points": 2
+    },
+    {
+        "id": 6,
+        "question": "Un phyllode est :",
+        "options": [
+            "un organe de l'appareil végétatif",
+            "un organe de l'appareil reproducteur",
+            "un pétiole",
+            "une feuille",
+            "Aucune réponse n'est juste"
+        ],
+        "correct_answer": 2,
+        "points": 2
+    },
+    {
+        "id": 7,
+        "question": "Chez les dicotylédones, le mésophylle est :",
+        "options": [
+            "homogène",
+            "hétérogène (pallisadique + lacuneux)",
+            "absent",
+            "seulement pallisadique",
+            "seulement lacuneux"
+        ],
+        "correct_answer": 1,
+        "points": 3
+    },
+    {
+        "id": 8,
+        "question": "Un androcée didyname est formé de :",
+        "options": [
+            "6 étamines",
+            "4 étamines",
+            "4 verticilles d'étamines",
+            "2 étamines grandes et 2 petites",
+            "Aucune réponse n'est juste"
+        ],
+        "correct_answer": 3,
+        "points": 3
+    },
+    {
+        "id": 9,
+        "question": "Les chatons sont des inflorescences :",
+        "options": [
+            "définies",
+            "à fleurs bisexuées",
+            "à fleurs unisexuées",
+            "indéfinies",
+            "Aucune réponse n'est juste"
+        ],
+        "correct_answer": 2,
+        "points": 3
+    },
+    {
+        "id": 10,
+        "question": "Une hampe florale est un :",
+        "options": [
+            "pétiole ramifié",
+            "axe inflorescentiel",
+            "pédoncule floral",
+            "rachis",
+            "Aucune réponse n'est juste"
+        ],
+        "correct_answer": 1,
+        "points": 3
+    },
+    {
+        "id": 11,
+        "question": "Dans le métabolisme primaire les réactions biochimiques sont :",
+        "options": [
+            "des réactions d'anabolisme et catabolisme",
+            "spécifiques à certaines espèces",
+            "les métabolites ont une structure chimique complexe",
+            "communes à toutes les espèces",
+            "Uniquement les réponses a, d sont justes"
+        ],
+        "correct_answer": 4,
+        "points": 4
+    },
+    {
+        "id": 12,
+        "question": "Les protéines végétales :",
+        "options": [
+            "Métabolites primaires composés de H, C, O, N",
+            "acides aminés",
+            "la structure quaternaire est maintenue par les liaisons peptidiques",
+            "peuvent avoir des propriétés édulcorantes",
+            "Uniquement les réponses a, b sont justes"
+        ],
+        "correct_answer": 4,
+        "points": 4
+    },
+    {
+        "id": 13,
+        "question": "Les glucides :",
+        "options": [
+            "Métabolites secondaires",
+            "Hydrates de carbone",
+            "produits majoritairement par la photosynthèse",
+            "l'amidon est leur forme de réserve chez les végétaux",
+            "Toutes les réponses sont justes"
+        ],
+        "correct_answer": 4,
+        "points": 4
+    },
+    {
+        "id": 14,
+        "question": "Les lipides d'origine végétale :",
+        "options": [
+            "Métabolites primaires",
+            "représentent un groupe composé",
+            "insolubles dans les solvants organiques et apolaires",
+            "Les triglycérides sont leur forme de réserve",
+            "Aucune réponse n'est juste"
+        ],
+        "correct_answer": 4,
+        "points": 4
+    },
+    {
+        "id": 15,
+        "question": "La paroi cellulosique :",
+        "options": [
+            "est caractéristique des cellules animales",
+            "est composée de cellulose",
+            "peut subir des modifications secondaires",
+            "contient des hémicelluloses",
+            "Toutes les réponses sont justes"
+        ],
+        "correct_answer": 4,
+        "points": 4
+    }
+]
+
+# تخزين بيانات المستخدمين
+user_data = {}
+
+class QuizBot:
+    def __init__(self):
+        self.questions = QUESTIONS
+    
+    def get_user_data(self, user_id):
+        if user_id not in user_data:
+            user_data[user_id] = {
+                "current_question": 0,
+                "score": 0,
+                "answers": [],
+                "completed": False
+            }
+        return user_data[user_id]
+    
+    def reset_user_data(self, user_id):
+        user_data[user_id] = {
+            "current_question": 0,
+            "score": 0,
+            "answers": [],
+            "completed": False
+        }
+
+# إنشاء مثيل من البوت
+quiz_bot = QuizBot()
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """معالج أمر /start"""
+    user_id = update.effective_user.id
+    username = update.effective_user.first_name or "الطالب"
+    
+    quiz_bot.reset_user_data(user_id)
+    
+    welcome_message = f"""
+🌱 مرحباً {username}! 
+
+أهلاً بك في بوت الاختبار العلمي 🧬
+هذا الاختبار يحتوي على {len(QUESTIONS)} سؤال في علم النبات والأحياء
+
+📋 تعليمات الاختبار:
+• اقرأ كل سؤال بعناية
+• اختر الإجابة الصحيحة
+• ستحصل على نقاط لكل إجابة صحيحة
+• ستظهر النتيجة النهائية في النهاية
+
+اضغط على "بدء الاختبار" للمتابعة! 🚀
+    """
+    
+    keyboard = [[InlineKeyboardButton("🚀 بدء الاختبار", callback_data="start_quiz")]]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    await update.message.reply_text(welcome_message, reply_markup=reply_markup)
+
+async def show_question(update: Update, context: ContextTypes.DEFAULT_TYPE, user_id: int):
+    """عرض السؤال الحالي"""
+    data = quiz_bot.get_user_data(user_id)
+    current_q_index = data["current_question"]
+    
+    if current_q_index >= len(quiz_bot.questions):
+        await show_results(update, context, user_id)
+        return
+    
+    question = quiz_bot.questions[current_q_index]
+    
+    question_text = f"""
+📚 السؤال {current_q_index + 1} من {len(quiz_bot.questions)}
+💰 النقاط: {question['points']}
+
+❓ {question['question']}
+    """
+    
+    # إنشاء أزرار الخيارات
+    keyboard = []
+    for i, option in enumerate(question['options']):
+        keyboard.append([InlineKeyboardButton(
+            f"{chr(97 + i)}) {option}", 
+            callback_data=f"answer_{i}"
+        )])
+    
+    # إضافة زر العودة
+    keyboard.append([InlineKeyboardButton("🔙 العودة للقائمة الرئيسية", callback_data="main_menu")])
+    
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    if update.callback_query:
+        await update.callback_query.edit_message_text(question_text, reply_markup=reply_markup)
+    else:
+        await update.message.reply_text(question_text, reply_markup=reply_markup)
+
+async def handle_answer(update: Update, context: ContextTypes.DEFAULT_TYPE, answer_index: int):
+    """معالجة الإجابة"""
+    user_id = update.effective_user.id
+    data = quiz_bot.get_user_data(user_id)
+    current_q_index = data["current_question"]
+    
+    if current_q_index >= len(quiz_bot.questions):
+        return
+    
+    question = quiz_bot.questions[current_q_index]
+    is_correct = answer_index == question["correct_answer"]
+    
+    # تسجيل الإجابة
+    data["answers"].append({
+        "question_id": question["id"],
+        "answer": answer_index,
+        "correct": is_correct,
+        "points": question["points"] if is_correct else 0
+    })
+    
+    if is_correct:
+        data["score"] += question["points"]
+    
+    # رسالة التأكيد
+    if is_correct:
+        result_message = f"✅ إجابة صحيحة!\n🎉 حصلت على {question['points']} نقطة"
+    else:
+        correct_option = question['options'][question['correct_answer']]
+        result_message = f"❌ إجابة خاطئة!\n✨ الإجابة الصحيحة: {correct_option}"
+    
+    # الانتقال للسؤال التالي
+    data["current_question"] += 1
+    
+    keyboard = [[InlineKeyboardButton("➡️ السؤال التالي", callback_data="next_question")]]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    await update.callback_query.edit_message_text(result_message, reply_markup=reply_markup)
+
+async def show_results(update: Update, context: ContextTypes.DEFAULT_TYPE, user_id: int):
+    """عرض النتائج النهائية"""
+    data = quiz_bot.get_user_data(user_id)
+    username = update.effective_user.first_name or "الطالب"
+    
+    total_points = sum(q["points"] for q in quiz_bot.questions)
+    score = data["score"]
+    percentage = (score / total_points) * 100
+    
+    correct_answers = sum(1 for answer in data["answers"] if answer["correct"])
+    total_questions = len(quiz_bot.questions)
+    
+    # تحديد التقدير
+    if percentage >= 90:
+        grade = "ممتاز 🏆"
+        emoji = "🎉"
+    elif percentage >= 80:
+        grade = "جيد جداً 🥇"
+        emoji = "🌟"
+    elif percentage >= 70:
+        grade = "جيد 🥈"
+        emoji = "👍"
+    elif percentage >= 60:
+        grade = "مقبول 🥉"
+        emoji = "👌"
+    else:
+        grade = "ضعيف 📚"
+        emoji = "💪"
+    
+    results_message = f"""
+{emoji} تهانينا {username}!
+
+📊 نتائج الاختبار:
+━━━━━━━━━━━━━━━
+🎯 النقاط: {score} من {total_points}
+📈 النسبة: {percentage:.1f}%
+✅ الإجابات الصحيحة: {correct_answers}/{total_questions}
+🏅 التقدير: {grade}
+
+━━━━━━━━━━━━━━━
+💡 تفاصيل الإجابات:
+    """
+    
+    for i, answer in enumerate(data["answers"]):
+        question = quiz_bot.questions[i]
+        status = "✅" if answer["correct"] else "❌"
+        results_message += f"\n{status} السؤال {i+1}: {answer['points']} نقطة"
+    
+    data["completed"] = True
+    
+    keyboard = [
+        [InlineKeyboardButton("🔄 إعادة الاختبار", callback_data="restart_quiz")],
+        [InlineKeyboardButton("📊 إحصائيات مفصلة", callback_data="detailed_stats")],
+        [InlineKeyboardButton("🏠 القائمة الرئيسية", callback_data="main_menu")]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    if update.callback_query:
+        await update.callback_query.edit_message_text(results_message, reply_markup=reply_markup)
+    else:
+        await update.message.reply_text(results_message, reply_markup=reply_markup)
+
+async def show_detailed_stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """عرض الإحصائيات المفصلة"""
+    user_id = update.effective_user.id
+    data = quiz_bot.get_user_data(user_id)
+    
+    if not data["completed"]:
+        await update.callback_query.answer("يجب إكمال الاختبار أولاً!")
+        return
+    
+    stats_message = "📊 الإحصائيات المفصلة:\n━━━━━━━━━━━━━━━\n\n"
+    
+    for i, answer in enumerate(data["answers"]):
+        question = quiz_bot.questions[i]
+        user_answer = question['options'][answer['answer']]
+        correct_answer = question['options'][question['correct_answer']]
+        
+        stats_message += f"❓ السؤال {i+1}:\n"
+        stats_message += f"   إجابتك: {user_answer}\n"
+        if not answer["correct"]:
+            stats_message += f"   ✅ الإجابة الصحيحة: {correct_answer}\n"
+        stats_message += f"   📊 النقاط: {answer['points']}\n\n"
+    
+    keyboard = [[InlineKeyboardButton("🔙 العودة للنتائج", callback_data="show_results")]]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    await update.callback_query.edit_message_text(stats_message, reply_markup=reply_markup)
+
+async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """معالج الأزرار"""
+    query = update.callback_query
+    await query.answer()
+    
+    user_id = update.effective_user.id
+    data_parts = query.data.split("_")
+    
+    if query.data == "start_quiz":
+        await show_question(update, context, user_id)
+    
+    elif query.data == "next_question":
+        await show_question(update, context, user_id)
+    
+    elif query.data.startswith("answer_"):
+        answer_index = int(data_parts[1])
+        await handle_answer(update, context, answer_index)
+    
+    elif query.data == "show_results":
+        await show_results(update, context, user_id)
+    
+    elif query.data == "detailed_stats":
+        await show_detailed_stats(update, context)
+    
+    elif query.data == "restart_quiz":
+        quiz_bot.reset_user_data(user_id)
+        await show_question(update, context, user_id)
+    
+    elif query.data == "main_menu":
+        await start(update, context)
+
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """معالج أمر /help"""
+    help_text = """
+🆘 مساعدة البوت:
+
+🔹 /start - بدء الاختبار
+🔹 /help - عرض هذه المساعدة
+🔹 /stats - عرض إحصائياتك
+
+📝 كيفية استخدام البوت:
+1️⃣ ابدأ بالأمر /start
+2️⃣ اضغط على "بدء الاختبار" 
+3️⃣ أجب على الأسئلة واحداً تلو الآخر
+4️⃣ احصل على نتيجتك النهائية
+
+💡 نصائح:
+• اقرأ الأسئلة بعناية
+• فكر جيداً قبل الإجابة
+• يمكنك إعادة الاختبار في أي وقت
+
+🔬 الاختبار يغطي مواضيع علم النبات والأحياء
+    """
+    await update.message.reply_text(help_text)
+
+async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """معالج أمر /stats"""
+    user_id = update.effective_user.id
+    data = quiz_bot.get_user_data(user_id)
+    
+    if not data["completed"]:
+        await update.message.reply_text("📊 لم تكمل أي اختبار بعد!\nاستخدم /start لبدء الاختبار الأول.")
+        return
+    
+    await show_results(update, context, user_id)
+
+def main():
+    """الدالة الرئيسية لتشغيل البوت"""
+    # ضع token البوت هنا
+    TOKEN = "YOUR_BOT_TOKEN_HERE"
+    
+    # إنشاء التطبيق
+    application = Application.builder().token(TOKEN).build()
+    
+    # إضافة المعالجات
+    application.add_handler(CommandHandler("start", start))
+    application.add_handler(CommandHandler("help", help_command))
+    application.add_handler(CommandHandler("stats", stats_command))
+    application.add_handler(CallbackQueryHandler(button_handler))
+    
+    # تشغيل البوت
+    print("🤖 البوت يعمل الآن...")
+    application.run_polling(allowed_updates=Update.ALL_TYPES)
+
+if __name__ == "__main__":
+    main()
